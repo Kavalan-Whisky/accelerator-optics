@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>加速器束流光學 Accelerator Beam Optics — FODO 與 Twiss 參數</title>
+<style>
+:root{--bg:#0a1410;--panel:#12211a;--panel2:#173024;--ink:#e9f5ee;--muted:#9db8a9;--acc:#ffd166;--acc2:#6ee7a8;--bad:#ff8a7a;--line:#274a38}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;background:radial-gradient(1000px 500px at 85% -10%,#1d4630,var(--bg));color:var(--ink);line-height:1.55}
+header{padding:22px 16px 6px;max-width:1120px;margin:auto}h1{margin:0;font-size:clamp(22px,4.5vw,34px)}h1 .en{color:var(--acc);font-size:.6em;display:block;letter-spacing:.04em}
+.sub{color:var(--muted);max-width:78ch}main{max-width:1120px;margin:auto;padding:12px 16px 28px;display:grid;gap:14px}
+.grid{display:grid;grid-template-columns:1fr;gap:14px}@media(min-width:880px){.grid{grid-template-columns:340px 1fr}.grid2{grid-template-columns:1fr 1fr}}
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.card h2{margin:0 0 10px;font-size:17px;color:var(--acc2)}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 2px}label b{color:var(--ink);float:right;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>*{flex:1}
+button{cursor:pointer;border:1px solid var(--line);background:#1d4630;color:var(--ink);border-radius:9px;padding:8px 10px;font-size:13px}button:hover{background:#26603f}
+canvas{width:100%;height:auto;display:block;background:#08120d;border:1px solid var(--line);border-radius:10px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.stat{background:#0d1d15;border:1px solid var(--line);border-radius:10px;padding:10px}.stat .k{font-size:12px;color:var(--muted)}.stat .v{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}.stat .t{font-size:12px;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}th,td{padding:5px 6px;border-bottom:1px solid var(--line);text-align:right}th{color:var(--muted)}td:first-child,th:first-child{text-align:left}
+.scroll{overflow-x:auto}.note{font-size:13px;color:var(--muted)}code{color:var(--acc)}
+.badge{display:inline-block;padding:2px 10px;border-radius:99px;font-weight:700;font-size:13px}.ok{background:#14532d;color:#bbf7d0}.no{background:#5b2118;color:#fecaca}
+footer{max-width:1120px;margin:auto;padding:0 16px 30px;color:var(--muted);font-size:12.5px}
+.legend{font-size:12.5px;color:var(--muted)}
+</style>
+</head>
+<body>
+<header>
+<h1>加速器束流光學<span class="en">ACCELERATOR BEAM OPTICS · TRANSFER MATRICES · TWISS PARAMETERS</span></h1>
+<p class="sub">四極磁鐵在一個平面聚焦、另一個平面散焦；把聚焦（QF）與散焦（QD）四極交替排列成 FODO cell，
+兩個平面都能穩定傳輸。本頁用 2×2 傳輸矩陣（transfer matrix）精確計算 cell 矩陣、Twiss 參數（β, α, γ）、
+相位推進與 tune，並檢查穩定條件 |Tr M| &lt; 2——把四極強度推過臨界值，束流就會發散遺失。</p>
+</header>
+<main>
+<div class="grid">
+<section class="card">
+<h2>FODO cell 參數</h2>
+<div class="row">
+<button data-preset="weak">弱聚焦</button>
+<button data-preset="design">設計點 μ≈69°</button>
+<button data-preset="ninety">μ = 90°</button>
+<button data-preset="unstable">不穩定！</button>
+</div>
+<label>四極強度 k = g/(Bρ) <b id="v-k"></b></label>
+<input id="k" type="range" min="0" max="2.2" step="0.01" value="0.8">
+<label>四極長度 L<sub>q</sub> <b id="v-lq"></b></label>
+<input id="lq" type="range" min="0.1" max="1.2" step="0.05" value="0.5">
+<label>漂移段長度 L<sub>d</sub>（QF–QD 間）<b id="v-ld"></b></label>
+<input id="ld" type="range" min="0.5" max="5" step="0.1" value="2.5">
+<label>cell 數 N（組成一圈，示意）<b id="v-nc"></b></label>
+<input id="nc" type="range" min="4" max="200" step="1" value="40">
+<label>幾何發射度 ε <b id="v-eps"></b></label>
+<input id="eps" type="range" min="0.1" max="20" step="0.1" value="2">
+<label>單粒子初始 x<sub>0</sub> <b id="v-x0"></b></label>
+<input id="x0" type="range" min="-10" max="10" step="0.5" value="4">
+<label>單粒子初始 x′<sub>0</sub> <b id="v-xp0"></b></label>
+<input id="xp0" type="range" min="-3" max="3" step="0.1" value="0">
+<p class="note">cell 取對稱起點（QF 中心）：½QF → 漂移 → QD → 漂移 → ½QF，因此起點 α = 0。
+四極矩陣為厚透鏡（thick-lens）形式：聚焦平面 cos/sin、散焦平面 cosh/sinh；所有矩陣 det = 1（辛性／Liouville）。</p>
+</section>
+<section class="card">
+<h2>β 函數沿束線（3 個 cell）</h2>
+<canvas id="cvBeta" width="720" height="420"></canvas>
+<p class="legend">黃線 β<sub>x</sub>、綠線 β<sub>y</sub>；底部色塊為磁鐵位置（QF 在 x 聚焦、QD 在 y 聚焦）。
+β 大的地方束流尺寸 σ = √(βε) 大，需要較大真空腔孔徑。FODO 的精髓：β<sub>x</sub> 與 β<sub>y</sub> 反相起伏，兩平面同時受控。</p>
+<div id="verdict"></div>
+</section>
+</div>
+
+<section class="card"><h2>Cell 矩陣、Twiss 參數與 tune</h2><div class="stats" id="stats"></div>
+<p class="note" id="matnote"></p></section>
+
+<div class="grid grid2">
+<section class="card"><h2>相空間追蹤（x–x′，逐 cell）</h2>
+<canvas id="cvPhase" width="560" height="420"></canvas>
+<p class="note">單粒子每通過一個 cell 在相空間前進相位 μ，軌跡落在不變量橢圓
+J = γx² + 2αxx′ + βx′² = const 上（黃色）。不穩定時點會螺旋向外發散——束流遺失。</p></section>
+<section class="card"><h2>元件表（單一 cell，x 平面）</h2>
+<div class="scroll"><table id="tbl"><thead><tr><th>元件</th><th>s 起點 (m)</th><th>長度 (m)</th><th>k (m⁻²)</th><th>det M</th></tr></thead><tbody></tbody></table></div>
+<p class="note">tune Q = N·μ/(2π) 是粒子每圈橫向振盪次數；真實加速器要避開整數與半整數共振
+（Q 接近整數時，微小磁鐵誤差每圈同相累積）。本頁未含二極彎曲、色散、六極校正與非線性效應（教學模型）。</p></section>
+</div>
+
+<section class="card"><h2>原理速記</h2>
+<p class="note">橫向運動是 Hill 方程 <code>x″ + K(s)x = 0</code>，解可寫成擬週期形式
+<code>x(s) = √ε · √β(s) · cos(ψ(s)+φ)</code>。傳輸矩陣 M 把 (x, x′) 從一處搬到另一處：
+漂移段 <code>[[1,L],[0,1]]</code>；四極（k&gt;0 聚焦）<code>[[cos√kL, sin√kL/√k],[−√k sin√kL, cos√kL]]</code>，
+k&lt;0 時換成 cosh/sinh。週期 cell 的矩陣可寫成
+<code>M = [[cosμ+α sinμ, β sinμ],[−γ sinμ, cosμ−α sinμ]]</code>，故由 Tr M = 2cosμ 得相位推進，
+穩定 iff |Tr M| &lt; 2；β = M<sub>12</sub>/sinμ、α = (M<sub>11</sub>−M<sub>22</sub>)/(2 sinμ)、
+γ = −M<sub>21</sub>/sinμ，且 βγ − α² = 1。束流包絡（envelope）σ(s) = √(β(s)ε)；
+ε（發射度）在線性光學中守恆，是加速器設計的核心預算。</p></section>
+</main>
+<footer>免責聲明：本網站為非營利教育用途，內容為教學模型與近似示意（線性光學、無色散與非線性效應），
+不代表任何真實加速器的設計參數。Disclaimer: non-profit educational use only; simplified teaching model.</footer>
+
+<script>
+'use strict';
+/* ---------- 2x2 matrices ---------- */
+function matMul(A,B){return[[A[0][0]*B[0][0]+A[0][1]*B[1][0],A[0][0]*B[0][1]+A[0][1]*B[1][1]],
+                            [A[1][0]*B[0][0]+A[1][1]*B[1][0],A[1][0]*B[0][1]+A[1][1]*B[1][1]]];}
+function det(M){return M[0][0]*M[1][1]-M[0][1]*M[1][0];}
+function drift(L){return[[1,L],[0,1]];}
+/* thick quadrupole, k>0 focusing in this plane */
+function quadMatrix(k,L){
+  if(Math.abs(k)<1e-12)return drift(L);
+  if(k>0){const s=Math.sqrt(k);return[[Math.cos(s*L),Math.sin(s*L)/s],[-s*Math.sin(s*L),Math.cos(s*L)]];}
+  const s=Math.sqrt(-k);return[[Math.cosh(s*L),Math.sinh(s*L)/s],[s*Math.sinh(s*L),Math.cosh(s*L)]];}
+function thinQuad(f){return[[1,0],[-1/f,1]];}
+
+/* ---------- FODO lattice: start at QF centre (symmetry point) ---------- */
+function latticeElements(p,plane){ /* plane=+1 x (QF focusing), -1 y */
+  const kk=p.k*plane;
+  const raw=[
+    {name:'½ QF',type:'quad',length:p.lq/2,k:kk},
+    {name:'漂移 drift',type:'drift',length:p.ld,k:0},
+    {name:'QD',type:'quad',length:p.lq,k:-kk},
+    {name:'漂移 drift',type:'drift',length:p.ld,k:0},
+    {name:'½ QF',type:'quad',length:p.lq/2,k:kk}];
+  let s=0;
+  for(const e of raw){e.sStart=s;s+=e.length;
+    e.M=e.type==='drift'?drift(e.length):quadMatrix(e.k,e.length);}
+  return raw;
+}
+function cellMatrix(p,plane){
+  let M=[[1,0],[0,1]];
+  for(const e of latticeElements(p,plane))M=matMul(e.M,M);
+  return M;
+}
+function cellLength(p){return 2*p.ld+2*p.lq;}
+
+function twissFromMatrix(M){
+  const tr=M[0][0]+M[1][1],stable=Math.abs(tr)<2;
+  if(!stable){
+    const lam=Math.abs(tr)/2+Math.sqrt(Math.max((tr/2)*(tr/2)-1,0));
+    return{stable:false,trace:tr,growthPerCell:lam,mu:null,beta:null,alpha:null,gamma:null};
+  }
+  let mu=Math.acos(Math.max(-1,Math.min(1,tr/2)));
+  if(M[0][1]<0)mu=-mu;
+  const s=Math.sin(mu);
+  return{stable:true,trace:tr,mu:mu,muDeg:mu*180/Math.PI,
+         beta:M[0][1]/s,alpha:(M[0][0]-M[1][1])/(2*s),gamma:-M[1][0]/s};
+}
+
+/* propagate Twiss along s by slicing elements; returns samples */
+function propagateTwiss(p,plane,cells){
+  cells=cells||3;
+  const tw=twissFromMatrix(cellMatrix(p,plane));
+  const beta0=tw.stable?tw.beta:10,alpha0=tw.stable?tw.alpha:0;
+  const gamma0=(1+alpha0*alpha0)/beta0;
+  const Sigma0=[[beta0,-alpha0],[-alpha0,gamma0]];
+  const elems=latticeElements(p,plane);
+  const samples=[{s:0,beta:beta0,alpha:alpha0}];
+  let Mcum=[[1,0],[0,1]],sOff=0;
+  for(let c=0;c<cells;c++){
+    for(const e of elems){
+      const nSlice=Math.max(1,Math.ceil(e.length/0.1));
+      for(let i=1;i<=nSlice;i++){
+        const part=e.type==='drift'?drift(e.length/nSlice):quadMatrix(e.k,e.length/nSlice);
+        Mcum=matMul(part,Mcum);
+        const S=matMul(matMul(Mcum,Sigma0),[[Mcum[0][0],Mcum[1][0]],[Mcum[0][1],Mcum[1][1]]]);
+        samples.push({s:sOff+e.sStart+e.length*i/nSlice,beta:S[0][0],alpha:-S[0][1]});
+      }
+    }
+    sOff+=cellLength(p);
+  }
+  return{samples:samples,twiss:tw};
+}
+
+/* track one particle cell by cell; invariant J if stable */
+function trackParticle(p,plane,x0,xp0,nCells){
+  const M=cellMatrix(p,plane),tw=twissFromMatrix(M);
+  const pts=[{x:x0,xp:xp0}];let x=x0,xp=xp0;
+  for(let i=0;i<nCells;i++){
+    const nx=M[0][0]*x+M[0][1]*xp,nxp=M[1][0]*x+M[1][1]*xp;
+    x=nx;xp=nxp;pts.push({x:x,xp:xp});
+    if(!isFinite(x)||Math.abs(x)>1e6)break;
+  }
+  const invariant=tw.stable?tw.gamma*x0*x0+2*tw.alpha*x0*xp0+tw.beta*xp0*xp0:null;
+  return{points:pts,twiss:tw,invariant:invariant};
+}
+
+function analyze(p){
+  const Mx=cellMatrix(p,1),My=cellMatrix(p,-1);
+  const tx=twissFromMatrix(Mx),ty=twissFromMatrix(My);
+  const stable=tx.stable&&ty.stable;
+  const eps=p.emittance*1e-6; /* mm·mrad -> m·rad */
+  let betaMaxX=null,betaMaxY=null;
+  if(stable){
+    betaMaxX=Math.max(...propagateTwiss(p,1,1).samples.map(s=>s.beta));
+    betaMaxY=Math.max(...propagateTwiss(p,-1,1).samples.map(s=>s.beta));
+  }
+  return{params:p,Mx:Mx,My:My,twissX:tx,twissY:ty,stable:stable,
+    cellLength:cellLength(p),
+    tunePerCell:stable?Math.abs(tx.mu)/(2*Math.PI):null,
+    totalTune:stable?p.nCells*Math.abs(tx.mu)/(2*Math.PI):null,
+    betaMaxX:betaMaxX,betaMaxY:betaMaxY,
+    sigmaMaxX:betaMaxX?Math.sqrt(betaMaxX*eps)*1000:null, /* mm */
+    sigmaMaxY:betaMaxY?Math.sqrt(betaMaxY*eps)*1000:null,
+    focalApprox:p.k>0?1/(p.k*p.lq):Infinity};
+}
+
+/* ---------- UI ---------- */
+const $=id=>document.getElementById(id);
+const state={result:null};
+function readParams(){
+  return{k:parseFloat($('k').value),lq:parseFloat($('lq').value),ld:parseFloat($('ld').value),
+    nCells:parseInt($('nc').value,10),emittance:parseFloat($('eps').value),
+    x0:parseFloat($('x0').value)/1000,xp0:parseFloat($('xp0').value)/1000};
+}
+function fmt(x,d){return x==null||!isFinite(x)?'—':x.toFixed(d);}
+function drawBeta(p,res){
+  const cv=$('cvBeta'),ctx=cv&&cv.getContext?cv.getContext('2d'):null;if(!ctx)return;
+  const W=cv.width,H=cv.height,padL=46,padR=12,padT=16,padB=44;
+  ctx.clearRect(0,0,W,H);
+  const sx=propagateTwiss(p,1,3).samples,sy=propagateTwiss(p,-1,3).samples;
+  const sMax=3*cellLength(p);
+  let bMax=0;for(const s of sx.concat(sy))if(isFinite(s.beta))bMax=Math.max(bMax,Math.min(s.beta,200));
+  bMax=Math.max(bMax*1.15,5);
+  const X=s=>padL+(W-padL-padR)*s/sMax,Y=b=>H-padB-(H-padT-padB)*Math.min(b,bMax)/bMax;
+  ctx.strokeStyle='#274a38';ctx.fillStyle='#9db8a9';ctx.font='11px system-ui';ctx.lineWidth=1;
+  for(let i=0;i<=4;i++){const b=bMax*i/4;ctx.beginPath();ctx.moveTo(padL,Y(b));ctx.lineTo(W-padR,Y(b));ctx.stroke();
+    ctx.fillText(fmt(b,0),14,Y(b)+4);}
+  ctx.fillText('β (m)',8,14);ctx.fillText('s (m) →',W-58,H-8);
+  /* magnets */
+  const elems=latticeElements(p,1);
+  for(let c=0;c<3;c++)for(const e of elems){
+    if(e.type!=='quad')continue;
+    const x1=X(c*cellLength(p)+e.sStart),x2=X(c*cellLength(p)+e.sStart+e.length);
+    ctx.fillStyle=e.k>0?'rgba(255,209,102,.55)':'rgba(110,231,168,.45)';
+    const hgt=e.k>0?26:-26;
+    ctx.fillRect(x1,H-padB-Math.max(hgt,0),Math.max(x2-x1,2),Math.abs(hgt));
+  }
+  ctx.fillStyle='#ffd166';ctx.fillText('QF（上）',padL,H-24);
+  ctx.fillStyle='#6ee7a8';ctx.fillText('QD（下）',padL+70,H-24);
+  const plot=(samples,color)=>{ctx.strokeStyle=color;ctx.lineWidth=2.2;ctx.beginPath();
+    samples.forEach((s,i)=>{const x=X(s.s),y=Y(Math.max(s.beta,0));i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.stroke();};
+  plot(sx,'#ffd166');plot(sy,'#6ee7a8');
+  if(!res.stable){ctx.fillStyle='#ff8a7a';ctx.font='bold 15px system-ui';
+    ctx.fillText('不穩定：β 發散（圖已截斷）',padL+10,padT+16);}
+}
+function drawPhase(p,res){
+  const cv=$('cvPhase'),ctx=cv&&cv.getContext?cv.getContext('2d'):null;if(!ctx)return;
+  const W=cv.width,H=cv.height;ctx.clearRect(0,0,W,H);
+  const tr=trackParticle(p,1,p.x0,p.xp0,240);
+  let mx=0.002,mp=0.0005;
+  for(const pt of tr.points){if(isFinite(pt.x)){mx=Math.max(mx,Math.min(Math.abs(pt.x),0.05));
+    mp=Math.max(mp,Math.min(Math.abs(pt.xp),0.02));}}
+  mx*=1.2;mp*=1.2;
+  const X=x=>W/2+(W/2-24)*x/mx,Y=xp=>H/2-(H/2-24)*xp/mp;
+  ctx.strokeStyle='#274a38';ctx.beginPath();
+  ctx.moveTo(10,H/2);ctx.lineTo(W-10,H/2);ctx.moveTo(W/2,10);ctx.lineTo(W/2,H-10);ctx.stroke();
+  ctx.fillStyle='#9db8a9';ctx.font='11px system-ui';
+  ctx.fillText('x (mm) →  ±'+fmt(mx*1000,1),W-120,H/2-8);
+  ctx.fillText("x' (mrad) ±"+fmt(mp*1000,2),W/2+8,20);
+  if(res.stable&&tr.invariant>0){
+    const tw=res.twissX;ctx.strokeStyle='rgba(255,209,102,.8)';ctx.lineWidth=1.6;ctx.beginPath();
+    for(let i=0;i<=128;i++){const th=2*Math.PI*i/128;
+      const x=Math.sqrt(tr.invariant*tw.beta)*Math.cos(th);
+      const xp=-Math.sqrt(tr.invariant/tw.beta)*(Math.sin(th)+tw.alpha*Math.cos(th));
+      i?ctx.lineTo(X(x),Y(xp)):ctx.moveTo(X(x),Y(xp));}
+    ctx.stroke();
+  }
+  ctx.fillStyle=res.stable?'#6ee7a8':'#ff8a7a';
+  for(const pt of tr.points){
+    if(!isFinite(pt.x)||Math.abs(pt.x)>mx||Math.abs(pt.xp)>mp)continue;
+    ctx.beginPath();ctx.arc(X(pt.x),Y(pt.xp),2.6,0,2*Math.PI);ctx.fill();
+  }
+}
+function render(){
+  const p=readParams();
+  $('v-k').textContent=fmt(p.k,2)+' m⁻²';
+  $('v-lq').textContent=fmt(p.lq,2)+' m';
+  $('v-ld').textContent=fmt(p.ld,1)+' m';
+  $('v-nc').textContent=p.nCells+' cells';
+  $('v-eps').textContent=fmt(p.emittance,1)+' mm·mrad';
+  $('v-x0').textContent=fmt(p.x0*1000,1)+' mm';
+  $('v-xp0').textContent=fmt(p.xp0*1000,1)+' mrad';
+  const res=analyze(p);state.result=res;
+  const tx=res.twissX;
+  $('verdict').innerHTML=res.stable
+    ?'<span class="badge ok">穩定 STABLE</span> <span class="note">|Tr M| = '+fmt(Math.abs(tx.trace),3)+' &lt; 2，粒子在 cell 間有界振盪。</span>'
+    :'<span class="badge no">不穩定 UNSTABLE</span> <span class="note">|Tr M| = '+fmt(Math.abs(tx.trace),3)+' ≥ 2，振幅每 cell 約放大 ×'+fmt(tx.growthPerCell,2)+'，束流將遺失。</span>';
+  const card=(k,v,t)=>'<div class="stat"><div class="k">'+k+'</div><div class="v">'+v+'</div><div class="t">'+t+'</div></div>';
+  $('stats').innerHTML=
+    card('相位推進 μ / cell',res.stable?fmt(tx.muDeg,1)+'°':'—','Tr M = 2cos μ = '+fmt(tx.trace,3))+
+    card('tune Q（全圈）',res.stable?fmt(res.totalTune,3):'—','每 cell '+fmt(res.tunePerCell,4)+'，N = '+p.nCells+'（示意）')+
+    card('βx（QF 中心）',res.stable?fmt(tx.beta,2)+' m':'—','αx = '+fmt(tx.alpha,3)+'，γx = '+fmt(tx.gamma,4)+' /m')+
+    card('β 最大值',res.stable?fmt(res.betaMaxX,1)+' / '+fmt(res.betaMaxY,1)+' m':'—','βx,max / βy,max（反相）')+
+    card('束流尺寸 σmax',res.stable?fmt(res.sigmaMaxX,2)+' mm':'—','√(βmax·ε)，ε = '+fmt(p.emittance,1)+' mm·mrad')+
+    card('四極焦距（薄透鏡近似）',isFinite(res.focalApprox)?fmt(res.focalApprox,2)+' m':'∞','f ≈ 1/(k·Lq)，cell 長 '+fmt(res.cellLength,2)+' m');
+  const M=res.Mx;
+  $('matnote').textContent='Mx = [['+fmt(M[0][0],4)+', '+fmt(M[0][1],4)+'], ['+fmt(M[1][0],4)+', '+fmt(M[1][1],4)+
+    ']]，det Mx = '+fmt(det(M),12)+'（辛性要求 = 1）；My 的 Tr 與 Mx 相同（FODO 對稱），βy 在 QF 中心為最小、QD 中心最大。'+
+    (res.stable&&Math.abs(res.totalTune-Math.round(res.totalTune))<0.05?'⚠ tune 接近整數共振，真實機器會避開此工作點。':'');
+  const tb=$('tbl').querySelector('tbody');
+  tb.innerHTML=latticeElements(p,1).map(e=>'<tr><td>'+e.name+'</td><td>'+fmt(e.sStart,2)+'</td><td>'+
+    fmt(e.length,2)+'</td><td>'+fmt(e.k,2)+'</td><td>'+fmt(det(e.M),9)+'</td></tr>').join('');
+  drawBeta(p,res);drawPhase(p,res);
+}
+const presets={weak:{k:0.35,lq:0.5,ld:2.5},design:{k:0.8,lq:0.5,ld:2.5},
+               ninety:{k:1.0,lq:0.5,ld:2.5},unstable:{k:1.7,lq:0.5,ld:2.5}};
+document.querySelectorAll('[data-preset]').forEach(btn=>{
+  btn.addEventListener('click',()=>{const pr=presets[btn.getAttribute('data-preset')];
+    if(!pr)return;for(const key in pr)$(key).value=pr[key];render();});
+});
+['k','lq','ld','nc','eps','x0','xp0'].forEach(id=>$(id).addEventListener('input',render));
+render();
+
+window.__app={matMul:matMul,det:det,drift:drift,quadMatrix:quadMatrix,thinQuad:thinQuad,
+  latticeElements:latticeElements,cellMatrix:cellMatrix,cellLength:cellLength,
+  twissFromMatrix:twissFromMatrix,propagateTwiss:propagateTwiss,
+  trackParticle:trackParticle,analyze:analyze,state:state};
+</script>
+</body>
+</html>
